@@ -36,5 +36,5 @@ function publicOrigin(req: NextRequest): string {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon|apple-icon|icon-|logo-|manifest.webmanifest).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon|apple-icon|icon-|logo-|manifest.webmanifest|robots.txt).*)"],
 };

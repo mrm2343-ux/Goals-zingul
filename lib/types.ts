@@ -31,10 +31,20 @@ export type Action = {
   notes: string;
   /** Day (YYYY-MM-DD) -> when it was ticked (ISO time). */
   done: Record<string, string>;
+  /** Day (YYYY-MM-DD) -> when it was marked skipped (ISO time). A day is never both done and skipped. */
+  skipped: Record<string, string>;
   created: string;
 };
 
-export type Data = { goals: Goal[]; actions: Action[] };
+/** Per-person settings, saved with their goals. */
+export type Prefs = {
+  /** Goals left off the dashboard. New goals show up there until hidden. */
+  dashHidden: string[];
+};
+
+export type Data = { goals: Goal[]; actions: Action[]; prefs: Prefs };
+
+export type Mark = "done" | "skipped" | null;
 
 export type Me = { email: string; name: string; role: "admin" | "member"; portal: string | null; logout: string | null };
 
@@ -43,9 +53,13 @@ export type Op =
   | { t: "delGoal"; id: string }
   | { t: "putAction"; action: Action }
   | { t: "delAction"; id: string }
-  | { t: "tick"; id: string; date: string; on: boolean };
+  /** Kept so pages open before the skip button still save: on = completed, off = cleared. */
+  | { t: "tick"; id: string; date: string; on: boolean }
+  | { t: "mark"; id: string; date: string; state: Mark }
+  | { t: "setDash"; hidden: string[] };
 
-export const emptyData = (): Data => ({ goals: [], actions: [] });
+export const emptyPrefs = (): Prefs => ({ dashHidden: [] });
+export const emptyData = (): Data => ({ goals: [], actions: [], prefs: emptyPrefs() });
 
 export const AREAS = ["Personal", "Health", "Family", "Business", "Money", "Learning"];
 /** ZINGUL identity colours and their 60% tints (brand guidelines v1.0). */

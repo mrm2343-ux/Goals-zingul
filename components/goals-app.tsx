@@ -2,20 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  DAY_NAMES, addDays, isDone, longDay, nextDue, niceDay, occurs, recurText, streak, today, weekday,
+  DAY_NAMES, addDays, isDone, isHandled, isSkipped, longDay, nextDue, niceDay, occurs, recurText, streak, today, weekday,
 } from "@/lib/dates";
 import { applyOps } from "@/lib/ops";
 import { AREAS, COLORS, emptyData, type Action, type Data, type Freq, type Goal, type Me, type Op } from "@/lib/types";
+import Dashboard from "./dashboard";
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const nowIso = () => new Date().toISOString();
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 
-type Route = { view: "today" | "upcoming" | "goals" } | { view: "goal"; id: string };
+const TABS = ["today", "upcoming", "goals", "dashboard"] as const;
+type Route = { view: (typeof TABS)[number] } | { view: "goal"; id: string };
 const readRoute = (): Route => {
   const h = typeof location === "undefined" ? "" : location.hash.slice(1);
   if (h.startsWith("goal-")) return { view: "goal", id: h.slice(5) };
-  return { view: h === "upcoming" || h === "goals" ? h : "today" };
+  return { view: (TABS as readonly string[]).includes(h) ? (h as (typeof TABS)[number]) : "today" };
 };
 const go = (hash: string) => { location.hash = hash; };
 
@@ -95,6 +97,9 @@ function useGoalsData() {
 const Tick = () => (
   <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
 );
+const SkipIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4l5 4-5 4zM8.5 4l5 4-5 4z" fill="currentColor" /></svg>
+);
 const Pencil = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 14.5V16h1.5l8.6-8.6-1.5-1.5zM15.2 6.3l-1.5-1.5 1.2-1.2a1 1 0 011.4 0l.1.1a1 1 0 010 1.4z" fill="currentColor" /></svg>
 );
@@ -157,7 +162,7 @@ export default function GoalsApp() {
   function addExample() {
     const gid = uid();
     const ops: Op[] = [{ t: "putGoal", goal: { id: gid, name: "Run a half marathon", why: "Feel fitter and cross the line before winter.", target: addDays(t, 120), area: "Health", color: "#B70042", status: "active", created: nowIso() } }];
-    const mk = (o: Partial<Action>) => ops.push({ t: "putAction", action: { id: uid(), goalId: gid, name: "", freq: "once", date: t, time: "", every: 1, days: [], end: "", notes: "", done: {}, created: nowIso(), ...o } });
+    const mk = (o: Partial<Action>) => ops.push({ t: "putAction", action: { id: uid(), goalId: gid, name: "", freq: "once", date: t, time: "", every: 1, days: [], end: "", notes: "", done: {}, skipped: {}, created: nowIso(), ...o } });
     const w = weekday(t);
     mk({ name: "Easy 5 km run", freq: "weekly", days: [w, (w + 2) % 7, (w + 4) % 7], time: "06:30" });
     mk({ name: "Stretch for 10 minutes", freq: "daily" });
@@ -184,12 +189,14 @@ export default function GoalsApp() {
   };
 
   function Row({ a, d, inGoal }: { a: Action; d: string; inGoal?: boolean }) {
-    const done = isDone(a, d), late = d < t && !done;
+    const done = isDone(a, d), skipped = isSkipped(a, d), late = d < t && !done && !skipped;
     const n = inGoal ? nextDue(a) : null, st = inGoal ? streak(a) : 0;
+    const when = inGoal ? ` on ${niceDay(d)}` : "";
     return (
-      <div className={`row${done ? " done" : ""}`}>
-        <button className="chkhit" aria-label={`${done ? "Mark not done" : "Mark done"}: ${a.name}`} onClick={() => dispatch({ t: "tick", id: a.id, date: d, on: !done })}>
-          <span className="chk"><Tick /></span>
+      <div className={`row${done ? " done" : ""}${skipped ? " skipped" : ""}`}>
+        <button className="chkhit" aria-pressed={done} aria-label={`${done ? "Completed, tap to clear" : "Mark completed"}: ${a.name}${when}`} title={done ? "Completed" : "Mark completed"}
+          onClick={() => dispatch({ t: "mark", id: a.id, date: d, state: done ? null : "done" })}>
+          <span className="chk">{skipped ? <SkipIcon /> : <Tick />}</span>
         </button>
         <div className="grow">
           <div className="t">{a.name}</div>
@@ -197,12 +204,18 @@ export default function GoalsApp() {
             {!inGoal && <GoalChip id={a.goalId} />}
             <span>{recurText(a)}</span>
             {a.time && <span>{a.time}</span>}
+            {done && <span className="st st-done">Completed{inGoal ? ` · ${niceDay(d)}` : ""}</span>}
+            {skipped && <span className="st st-skipped">Skipped{inGoal ? ` · ${niceDay(d)}` : ""}</span>}
             {late && <span className="over">Overdue · {niceDay(d)}</span>}
             {inGoal && <span>{n ? `Next: ${niceDay(n)}` : "Complete"}</span>}
             {st > 1 && <span className="chip">{st} in a row</span>}
           </div>
           {inGoal && a.notes && <div className="small">{a.notes}</div>}
         </div>
+        <button className={`skipbtn${skipped ? " on" : ""}`} aria-pressed={skipped} aria-label={`${skipped ? "Skipped, tap to clear" : "Mark skipped"}: ${a.name}${when}`}
+          onClick={() => dispatch({ t: "mark", id: a.id, date: d, state: skipped ? null : "skipped" })}>
+          <SkipIcon /><span>{skipped ? "Skipped" : "Skip"}</span>
+        </button>
         {inGoal && (
           <>
             <button className="iconbtn" aria-label={`Edit ${a.name}`} onClick={() => setActForm({ action: a, goalId: a.goalId })}><Pencil /></button>
@@ -235,8 +248,8 @@ export default function GoalsApp() {
   else if (status === "no-access") body = <div className="empty"><h3>Goals isn’t in your account</h3><p>Ask your ZINGUL administrator to give you access on zingul.com.</p><a className="btn pri" style={{ display: "inline-grid", placeItems: "center", textDecoration: "none" }} href={me?.portal ?? "https://zingul.com"}>Go to ZINGUL</a></div>;
   else if (route.view === "today") {
     const items = agenda(t);
-    const over = data.actions.filter((a) => goals.has(a.goalId) && a.freq === "once" && a.date < t && !isDone(a, a.date)).sort((x, y) => x.date.localeCompare(y.date));
-    const done = items.filter((a) => isDone(a, t)).length;
+    const over = data.actions.filter((a) => goals.has(a.goalId) && a.freq === "once" && a.date < t && !isHandled(a, a.date)).sort((x, y) => x.date.localeCompare(y.date));
+    const done = items.filter((a) => isHandled(a, t)).length;
     const next = agenda(addDays(t, 1));
     sub = `${longDay(t)} · ${items.length ? (done === items.length ? "All done. Nice work." : `${items.length - done} of ${plural(items.length, "action")} to go`) : "Nothing scheduled"}`;
     if (items.length) ring = { done, total: items.length };
@@ -262,6 +275,12 @@ export default function GoalsApp() {
         )) : <div className="empty"><h3>Nothing ahead yet</h3><p>Schedule a one-off or recurring action.</p><button className="btn pri" onClick={() => openNewAction(null)}>Add action</button></div>}
       </>
     );
+  } else if (route.view === "dashboard") {
+    title = "Dashboard";
+    const hidden = new Set(data.prefs?.dashHidden ?? []);
+    const n = data.goals.filter((g) => !hidden.has(g.id)).length;
+    sub = data.goals.length ? `Completed and skipped actions · ${plural(n, "goal")} shown` : "Your progress at a glance";
+    body = <Dashboard data={data} today={t} dispatch={dispatch} onNewGoal={() => setGoalForm({ goal: null })} />;
   } else if (route.view === "goals") {
     title = "Goals";
     const gs = data.goals.slice().sort((a, b) => Number(a.status === "achieved") - Number(b.status === "achieved") || a.created.localeCompare(b.created));
@@ -373,7 +392,7 @@ export default function GoalsApp() {
             )}
           </div>
           <nav className="tabs" aria-label="Sections">
-            {(["today", "upcoming", "goals"] as const).map((k) => (
+            {TABS.map((k) => (
               <a key={k} href={`#${k}`} aria-current={tab === k ? "page" : undefined}>{k[0].toUpperCase() + k.slice(1)}</a>
             ))}
           </nav>
@@ -469,7 +488,7 @@ function ActionDialog({ action, goalId, goals, onClose, onSave }: { action: Acti
         if (!f.name.trim() || !f.date || !f.goalId) return;
         const once = f.freq === "once";
         onSave({
-          ...(action ?? { id: uid(), created: nowIso(), done: {} }),
+          ...(action ?? { id: uid(), created: nowIso(), done: {}, skipped: {} }),
           name: f.name.trim(), goalId: f.goalId, freq: f.freq, date: f.date, time: f.time,
           every: once ? 1 : Math.max(1, Math.min(12, Number(f.every) || 1)), end: once ? "" : f.end,
           days: f.freq === "weekly" ? (f.days.length ? f.days : [weekday(f.date)]) : [], notes: f.notes.trim(),

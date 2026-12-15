@@ -42,6 +42,9 @@ export function occurs(a: Action, d: string): boolean {
 }
 
 export const isDone = (a: Action, d: string) => Boolean(a.done[d]);
+export const isSkipped = (a: Action, d: string) => Boolean(a.skipped?.[d]);
+/** Completed or skipped: the person has dealt with that day. */
+export const isHandled = (a: Action, d: string) => isDone(a, d) || isSkipped(a, d);
 
 const ordinal = (n: number) => {
   const s = ["th", "st", "nd", "rd"], v = n % 100;
@@ -61,11 +64,11 @@ export function recurText(a: Action): string {
 
 export function nextDue(a: Action): string | null {
   const t = today();
-  if (a.freq === "once") return isDone(a, a.date) ? null : a.date;
+  if (a.freq === "once") return isHandled(a, a.date) ? null : a.date;
   for (let i = 0; i < 400; i++) {
     const d = addDays(t, i);
     if (a.end && d > a.end) return null;
-    if (occurs(a, d) && !isDone(a, d)) return d;
+    if (occurs(a, d) && !isHandled(a, d)) return d;
   }
   return null;
 }
@@ -74,7 +77,7 @@ export function nextDue(a: Action): string | null {
 export function streak(a: Action): number {
   if (a.freq === "once") return 0;
   let s = 0, d = today();
-  if (occurs(a, d) && !isDone(a, d)) d = addDays(d, -1);
+  if (occurs(a, d) && !isHandled(a, d)) d = addDays(d, -1);
   for (let i = 0; i < 730 && d >= a.date; i++, d = addDays(d, -1)) {
     if (!occurs(a, d)) continue;
     if (isDone(a, d)) s++;

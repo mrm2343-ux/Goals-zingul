@@ -31,6 +31,7 @@ header { background: var(--silver); color: #fff; }
 .logo span { font-size: 15px; opacity: .75; }
 .hbtn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 99px; color: #ffffffcc; background: none; border: 0; text-decoration: none; font-size: 14px; font-weight: 600; }
 .hbtn:hover { background: #ffffff22; color: #fff; }
+button.hbtn { cursor: pointer; }
 .hbtn svg { width: 18px; height: 18px; flex: none; }
 .hbtn .word { font-family: Abel, sans-serif; font-weight: 400; font-size: 16px; letter-spacing: .14em; }
 .avatar { width: 40px; padding: 0; justify-content: center; background: #ffffff26; color: #fff; font-family: Abel, sans-serif; font-size: 18px; }

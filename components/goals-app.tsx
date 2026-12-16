@@ -7,6 +7,7 @@ import {
 import { applyOps } from "@/lib/ops";
 import { AREAS, COLORS, emptyData, type Action, type Data, type Freq, type Goal, type Me, type Op } from "@/lib/types";
 import Dashboard from "./dashboard";
+import { BugReportButton } from "./bug-report-button";
 
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const nowIso = () => new Date().toISOString();
@@ -364,6 +365,8 @@ export default function GoalsApp() {
             <a className="hbtn" href={portal} title="All ZINGUL apps (zingul.com)" aria-label="All ZINGUL apps (zingul.com)">
               <Apps /><span className="word">ZINGUL</span>
             </a>
+            {/* Report a problem: opens the bug report form from zingul.com, where screenshots can be pasted. */}
+            <BugReportButton app="goals" portal={portal} className="hbtn" />
             {me && (
               <div className="menu">
                 <button className="hbtn avatar" aria-expanded={menu} aria-label={`Account: ${me.name}`} title={me.name} onClick={() => setMenu((m) => !m)}>

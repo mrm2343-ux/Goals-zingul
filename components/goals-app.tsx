@@ -365,6 +365,15 @@ export default function GoalsApp() {
             <a className="hbtn" href={portal} title="All ZINGUL apps (zingul.com)" aria-label="All ZINGUL apps (zingul.com)">
               <Apps /><span className="word">ZINGUL</span>
             </a>
+            {/* Help and FAQs for Goals on zingul.com. */}
+            <a className="hbtn" href={`${portal}/faq#goals`} title="Help and FAQs" aria-label="Help and FAQs">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6" />
+                <circle cx="12" cy="17" r="0.6" fill="currentColor" />
+              </svg>
+              <span className="word">Help</span>
+            </a>
             {/* Report a problem: opens the bug report form from zingul.com, where screenshots can be pasted. */}
             <BugReportButton app="goals" portal={portal} className="hbtn" />
             {me && (
